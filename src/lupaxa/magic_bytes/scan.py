@@ -115,14 +115,7 @@ def _one(path: Path, settings: Settings, level: str, minimum: int | None, maximu
             blob.close()
 
 
-def _keep(
-    row: dict[str, object],
-    only_format: str | None,
-    mismatches: bool,
-    invalid: bool,
-    embedded: bool,
-    trailing: bool,
-) -> bool:
+def _keep(row: dict[str, object], only_format: str | None, mismatches: bool, invalid: bool, embedded: bool, trailing: bool) -> bool:
     if row.get("skipped"):
         return False
     if only_format and row.get("format") != only_format and not row.get("error"):

@@ -15,27 +15,11 @@ from lupaxa.magic_bytes.models import Budget, Check, Region, Validation, finish_
 Validator = Callable[[Blob, int, str, Budget], Validation]
 
 
-def _check(
-    name: str,
-    passed: bool,
-    detail: str,
-    start: int = 0,
-    end: int = 0,
-    *,
-    severity: str = "error",
-) -> Check:
+def _check(name: str, passed: bool, detail: str, start: int = 0, end: int = 0, *, severity: str = "error") -> Check:
     return Check(name, passed, detail, start, end, severity)
 
 
-def _region(
-    start: int,
-    end: int,
-    region_type: str,
-    name: str,
-    description: str,
-    parent: str | None,
-    status: str,
-) -> Region:
+def _region(start: int, end: int, region_type: str, name: str, description: str, parent: str | None, status: str) -> Region:
     return Region(start, end, region_type, name, description, parent, status, [])
 
 
@@ -125,22 +109,10 @@ def validate_png(blob: Blob, origin: int, level: str, budget: Budget) -> Validat
         checks.append(_check("truncated", False, "PNG ended before IEND", origin, blob.size))
     trailing = blob.size - logical if logical is not None else 0
     if trailing:
-        checks.append(
-            _check("trailing", True, f"{trailing} bytes follow IEND", logical or origin, blob.size, severity="warning")
-        )
+        checks.append(_check("trailing", True, f"{trailing} bytes follow IEND", logical or origin, blob.size, severity="warning"))
     status = finish_status(checks, incomplete=budget.incomplete)
     return _done(
-        Validation(
-            "png",
-            level,
-            status,
-            checks,
-            regions,
-            logical,
-            "exact" if logical else "estimated",
-            logical is not None,
-            [item.detail for item in checks if item.severity == "warning"],
-        ),
+        Validation("png", level, status, checks, regions, logical, "exact" if logical else "estimated", logical is not None, [item.detail for item in checks if item.severity == "warning"]),
         budget,
         strict=False,
     )
@@ -186,9 +158,7 @@ def validate_jpeg(blob: Blob, origin: int, level: str, budget: Budget) -> Valida
             break
         length = _u16(blob.read_at(offset, 2), 0, ">")
         if length < 2 or marker_at + 2 + length > blob.size:
-            checks.append(
-                _check("segment-length", False, f"Marker {marker:#04x} length is invalid", marker_at, blob.size)
-            )
+            checks.append(_check("segment-length", False, f"Marker {marker:#04x} length is invalid", marker_at, blob.size))
             checks.append(_check("truncated", False, "JPEG segment is truncated", marker_at, blob.size))
             break
         end = marker_at + 2 + length
@@ -202,22 +172,10 @@ def validate_jpeg(blob: Blob, origin: int, level: str, budget: Budget) -> Valida
     if logical is None:
         checks.append(_check("eoi", False, "EOI marker is missing", origin, blob.size))
     elif logical < blob.size:
-        checks.append(
-            _check("trailing", True, f"{blob.size - logical} bytes follow EOI", logical, blob.size, severity="warning")
-        )
+        checks.append(_check("trailing", True, f"{blob.size - logical} bytes follow EOI", logical, blob.size, severity="warning"))
     status = finish_status(checks, incomplete=budget.incomplete)
     return _done(
-        Validation(
-            "jpeg",
-            level,
-            status,
-            checks,
-            regions,
-            logical,
-            "exact" if logical else "estimated",
-            logical is not None,
-            [item.detail for item in checks if item.severity == "warning"],
-        ),
+        Validation("jpeg", level, status, checks, regions, logical, "exact" if logical else "estimated", logical is not None, [item.detail for item in checks if item.severity == "warning"]),
         budget,
         strict=False,
     )
@@ -259,9 +217,7 @@ def validate_gif(blob: Blob, origin: int, level: str, budget: Budget) -> Validat
     offset = origin + 13
     if packed & 0x80:
         offset += 3 * (2 ** ((packed & 0x07) + 1))
-    checks.append(
-        _check("screen", offset <= blob.size, "Logical screen descriptor", origin + 6, min(offset, blob.size))
-    )
+    checks.append(_check("screen", offset <= blob.size, "Logical screen descriptor", origin + 6, min(offset, blob.size)))
     logical: int | None = None
     while offset < blob.size:
         budget.tick(1)
@@ -288,28 +244,10 @@ def validate_gif(blob: Blob, origin: int, level: str, budget: Budget) -> Validat
     if logical is None:
         checks.append(_check("trailer", False, "GIF trailer is missing", origin, blob.size))
     elif logical < blob.size:
-        checks.append(
-            _check(
-                "trailing",
-                True,
-                f"{blob.size - logical} bytes follow the trailer",
-                logical,
-                blob.size,
-                severity="warning",
-            )
-        )
+        checks.append(_check("trailing", True, f"{blob.size - logical} bytes follow the trailer", logical, blob.size, severity="warning"))
     status = finish_status(checks, incomplete=budget.incomplete)
     result = Validation(
-        "gif",
-        level,
-        status,
-        checks,
-        regions,
-        logical,
-        "exact" if logical else "estimated",
-        logical is not None,
-        [item.detail for item in checks if item.severity == "warning"],
-        variant=variant,
+        "gif", level, status, checks, regions, logical, "exact" if logical else "estimated", logical is not None, [item.detail for item in checks if item.severity == "warning"], variant=variant
     )
     return _done(result, budget, strict=False)
 
@@ -356,9 +294,7 @@ def validate_bmp(blob: Blob, origin: int, level: str, budget: Budget) -> Validat
     declared, _reserved, pixel_offset = struct.unpack_from("<III", header, 2)
     dib_size = _u32(header, 14)
     known = {12, 16, 40, 52, 56, 64, 108, 124}
-    checks.append(
-        _check("dib", dib_size in known, f"DIB header size {dib_size}", origin + 14, origin + 14 + min(dib_size, 124))
-    )
+    checks.append(_check("dib", dib_size in known, f"DIB header size {dib_size}", origin + 14, origin + 14 + min(dib_size, 124)))
     if dib_size not in known or origin + 14 + dib_size > blob.size:
         checks.append(_check("truncated", False, "DIB header is truncated or unknown", origin, blob.size))
         return _failed("bmp", level, checks, regions)
@@ -374,15 +310,7 @@ def validate_bmp(blob: Blob, origin: int, level: str, budget: Budget) -> Validat
         width, height, planes, depth = 0, 0, 0, 0
         height_ok = False
     dimension_ok = isinstance(width, int) and isinstance(height, int) and width > 0 and height_ok
-    checks.append(
-        _check(
-            "dimensions",
-            dimension_ok,
-            f"Dimensions {width}x{abs(height) if isinstance(height, int) else 0}",
-            origin + 18,
-            origin + 14 + dib_size,
-        )
-    )
+    checks.append(_check("dimensions", dimension_ok, f"Dimensions {width}x{abs(height) if isinstance(height, int) else 0}", origin + 18, origin + 14 + dib_size))
     checks.append(_check("planes", planes == 1, f"Planes {planes}", origin + 14, origin + 14 + dib_size))
     checks.append(_check("depth", depth in {1, 2, 4, 8, 16, 24, 32}, f"Bit depth {depth}", origin, origin + 4))
     logical = declared if origin + declared <= blob.size and declared >= pixel_offset else None
@@ -390,35 +318,17 @@ def validate_bmp(blob: Blob, origin: int, level: str, budget: Budget) -> Validat
         checks.append(_check("pixels", False, "Pixel offset is outside the file", origin, blob.size))
     else:
         checks.append(_check("pixels", True, f"Pixel data at {pixel_offset}", origin + pixel_offset, blob.size))
-        regions.append(
-            _region(origin + pixel_offset, logical or blob.size, "pixels", "pixels", "BMP pixel data", "bmp", "passed")
-        )
+        regions.append(_region(origin + pixel_offset, logical or blob.size, "pixels", "pixels", "BMP pixel data", "bmp", "passed"))
     if declared != blob.size - origin:
         severity = "error" if declared > blob.size - origin else "warning"
-        detail = (
-            "Declared BMP size is larger than the file" if severity == "error" else "Bytes follow the declared BMP size"
-        )
+        detail = "Declared BMP size is larger than the file" if severity == "error" else "Bytes follow the declared BMP size"
         checks.append(_check("declared-size", severity == "warning", detail, origin, blob.size, severity=severity))
         if severity == "error":
             checks.append(_check("truncated", False, "BMP is truncated", origin, blob.size))
     regions.append(_region(origin, origin + 14, "header", "file-header", "BMP file header", "bmp", "passed"))
     status = finish_status(checks, incomplete=budget.incomplete)
     end = origin + declared if declared and origin + declared <= blob.size else None
-    return _done(
-        Validation(
-            "bmp",
-            level,
-            status,
-            checks,
-            regions,
-            end,
-            "exact" if end else "estimated",
-            end is not None,
-            [c.detail for c in checks if c.severity == "warning"],
-        ),
-        budget,
-        strict=False,
-    )
+    return _done(Validation("bmp", level, status, checks, regions, end, "exact" if end else "estimated", end is not None, [c.detail for c in checks if c.severity == "warning"]), budget, strict=False)
 
 
 def validate_zip(blob: Blob, origin: int, level: str, budget: Budget) -> Validation:
@@ -451,54 +361,19 @@ def validate_zip(blob: Blob, origin: int, level: str, budget: Budget) -> Validat
         checks.append(_check("central-directory", False, "Central directory is outside the file", cd_offset, blob.size))
         checks.append(_check("truncated", False, "ZIP central directory is truncated", origin, blob.size))
     else:
-        checks.append(
-            _check("central-directory", True, f"{total} central-directory entries", cd_offset, cd_offset + cd_size)
-        )
-        regions.append(
-            _region(
-                cd_offset,
-                cd_offset + cd_size,
-                "directory",
-                "central-directory",
-                "ZIP central directory",
-                "zip",
-                "passed",
-            )
-        )
+        checks.append(_check("central-directory", True, f"{total} central-directory entries", cd_offset, cd_offset + cd_size))
+        regions.append(_region(cd_offset, cd_offset + cd_size, "directory", "central-directory", "ZIP central directory", "zip", "passed"))
         if level == "deep" and cd_offset != 0xFFFFFFFF:
             _zip_entries(blob, cd_offset, cd_size, total, checks, budget)
     if origin < cd_offset < blob.size and blob.read_at(origin, 4) != b"PK\x03\x04":
-        checks.append(
-            _check("prefix", True, f"{cd_offset - origin} byte ZIP prefix", origin, cd_offset, severity="warning")
-        )
+        checks.append(_check("prefix", True, f"{cd_offset - origin} byte ZIP prefix", origin, cd_offset, severity="warning"))
     if logical < blob.size:
-        checks.append(
-            _check(
-                "trailing",
-                True,
-                f"{blob.size - logical} bytes follow the ZIP comment",
-                logical,
-                blob.size,
-                severity="warning",
-            )
-        )
-    regions.append(
-        _region(eocd, min(blob.size, logical), "trailer", "EOCD", "End of central directory", "zip", "passed")
-    )
+        checks.append(_check("trailing", True, f"{blob.size - logical} bytes follow the ZIP comment", logical, blob.size, severity="warning"))
+    regions.append(_region(eocd, min(blob.size, logical), "trailer", "EOCD", "End of central directory", "zip", "passed"))
     status = finish_status(checks, incomplete=budget.incomplete)
     exact = status != "failed" and cd_offset != 0xFFFFFFFF
     return _done(
-        Validation(
-            "zip",
-            level,
-            status,
-            checks,
-            regions,
-            logical if logical <= blob.size else None,
-            "exact" if exact else "estimated",
-            exact,
-            [c.detail for c in checks if c.severity == "warning"],
-        ),
+        Validation("zip", level, status, checks, regions, logical if logical <= blob.size else None, "exact" if exact else "estimated", exact, [c.detail for c in checks if c.severity == "warning"]),
         budget,
         strict=False,
     )
@@ -553,9 +428,7 @@ def _zip_entries(blob: Blob, offset: int, size: int, count: int, checks: list[Ch
         local_off = _u32(header, 42)
         local = blob.read_at(local_off, 30)
         if local[:4] != b"PK\x03\x04":
-            checks.append(
-                _check("local-link", False, f"Entry {seen} local header is missing", local_off, local_off + 4)
-            )
+            checks.append(_check("local-link", False, f"Entry {seen} local header is missing", local_off, local_off + 4))
         else:
             data_at = local_off + 30 + _u16(local, 26) + _u16(local, 28)
             ranges.append((data_at, data_at + compressed))
@@ -575,20 +448,9 @@ def _zip_entries(blob: Blob, offset: int, size: int, count: int, checks: list[Ch
     checks.append(_check("entries", seen == count, f"Read {seen} of {count} entries", offset, end))
 
 
-def _inflate_check(
-    blob: Blob, offset: int, compressed: int, crc: int, index: int, checks: list[Check], budget: Budget
-) -> None:
+def _inflate_check(blob: Blob, offset: int, compressed: int, crc: int, index: int, checks: list[Check], budget: Budget) -> None:
     if compressed > 8 * 1024 * 1024:
-        checks.append(
-            _check(
-                "inflate",
-                True,
-                f"Entry {index} skipped: compressed size is large",
-                offset,
-                offset + compressed,
-                severity="warning",
-            )
-        )
+        checks.append(_check("inflate", True, f"Entry {index} skipped: compressed size is large", offset, offset + compressed, severity="warning"))
         return
     source = blob.read_at(offset, compressed)
     try:
@@ -599,9 +461,7 @@ def _inflate_check(
             raise LimitError("Decompression limit exceeded.")
         out += stream.flush()
     except (zlib.error, LimitError):
-        checks.append(
-            _check("inflate", False, f"Entry {index} could not be inflated within limits", offset, offset + compressed)
-        )
+        checks.append(_check("inflate", False, f"Entry {index} could not be inflated within limits", offset, offset + compressed))
         return
     if (zlib.crc32(out) & 0xFFFFFFFF) != crc:
         checks.append(_check("crc", False, f"Entry {index} CRC mismatch", offset, offset + compressed))
@@ -621,15 +481,7 @@ def validate_pdf(blob: Blob, origin: int, level: str, budget: Budget) -> Validat
     if header_at:
         checks.append(_check("prefix", True, f"{header_at} byte PDF prefix", origin, absolute, severity="warning"))
     version = blob.read_at(absolute + 5, 3)
-    checks.append(
-        _check(
-            "version",
-            len(version) >= 3 and version[0:1].isdigit(),
-            f"Version {version.decode('latin1', 'replace')}",
-            absolute,
-            absolute + 8,
-        )
-    )
+    checks.append(_check("version", len(version) >= 3 and version[0:1].isdigit(), f"Version {version.decode('latin1', 'replace')}", absolute, absolute + 8))
     tail_start = max(absolute, blob.size - 2048)
     tail = blob.read_at(tail_start, blob.size - tail_start)
     eof_at = tail.rfind(b"%%EOF")
@@ -648,16 +500,8 @@ def validate_pdf(blob: Blob, origin: int, level: str, budget: Budget) -> Validat
             xref_at = int(number)
             body = blob.read_at(xref_at, 4)
             supported = body.startswith(b"xref")
-            detail = (
-                "Classic xref table"
-                if supported
-                else "startxref does not point at a classic xref table; streams are unsupported, not corrupt"
-            )
-            checks.append(
-                _check(
-                    "startxref", True, detail, xref_at, xref_at + 4, severity="warning" if not supported else "error"
-                )
-            )
+            detail = "Classic xref table" if supported else "startxref does not point at a classic xref table; streams are unsupported, not corrupt"
+            checks.append(_check("startxref", True, detail, xref_at, xref_at + 4, severity="warning" if not supported else "error"))
             if not supported:
                 checks[-1].passed = True
         else:
@@ -665,49 +509,13 @@ def validate_pdf(blob: Blob, origin: int, level: str, budget: Budget) -> Validat
     else:
         checks.append(_check("startxref", False, "startxref is missing", tail_start, blob.size))
     if tail.count(b"%%EOF") > 1:
-        checks.append(
-            _check(
-                "incremental",
-                True,
-                "More than one EOF marker; incremental updates are allowed",
-                tail_start,
-                blob.size,
-                severity="warning",
-            )
-        )
+        checks.append(_check("incremental", True, "More than one EOF marker; incremental updates are allowed", tail_start, blob.size, severity="warning"))
     if logical is not None and logical < blob.size:
-        checks.append(
-            _check(
-                "trailing", True, f"{blob.size - logical} bytes follow %%EOF", logical, blob.size, severity="warning"
-            )
-        )
-    checks.append(
-        _check(
-            "semantic-parse",
-            True,
-            "A complete semantic PDF parse was not performed",
-            absolute,
-            logical or blob.size,
-            severity="warning",
-        )
-    )
+        checks.append(_check("trailing", True, f"{blob.size - logical} bytes follow %%EOF", logical, blob.size, severity="warning"))
+    checks.append(_check("semantic-parse", True, "A complete semantic PDF parse was not performed", absolute, logical or blob.size, severity="warning"))
     regions.append(_region(absolute, absolute + 8, "header", "header", "PDF header", "pdf", "passed"))
     status = finish_status(checks, incomplete=budget.incomplete)
-    return _done(
-        Validation(
-            "pdf",
-            level,
-            status,
-            checks,
-            regions,
-            logical,
-            "estimated" if logical else "unknown",
-            False,
-            [c.detail for c in checks if c.severity == "warning"],
-        ),
-        budget,
-        strict=False,
-    )
+    return _done(Validation("pdf", level, status, checks, regions, logical, "estimated" if logical else "unknown", False, [c.detail for c in checks if c.severity == "warning"]), budget, strict=False)
 
 
 def validate_wav(blob: Blob, origin: int, level: str, budget: Budget) -> Validation:
@@ -742,15 +550,7 @@ def validate_wav(blob: Blob, origin: int, level: str, budget: Budget) -> Validat
             if len(fmt) >= 16:
                 audio_format, channels, rate, _byte_rate, block, bits = struct.unpack_from(endian + "HHIIHH", fmt)
                 consistent = channels > 0 and rate > 0 and bits > 0 and block == channels * ((bits + 7) // 8)
-                checks.append(
-                    _check(
-                        "fmt",
-                        consistent or audio_format != 1,
-                        f"Format {audio_format} {channels}ch {rate}Hz",
-                        offset,
-                        end,
-                    )
-                )
+                checks.append(_check("fmt", consistent or audio_format != 1, f"Format {audio_format} {channels}ch {rate}Hz", offset, end))
         if chunk[:4] == b"data":
             saw_data = True
             data_end = offset + 8 + size
@@ -764,16 +564,7 @@ def validate_wav(blob: Blob, origin: int, level: str, budget: Budget) -> Validat
     else:
         logical_end = logical
         if logical_end < blob.size:
-            checks.append(
-                _check(
-                    "trailing",
-                    True,
-                    f"{blob.size - logical_end} bytes follow the RIFF size",
-                    logical_end,
-                    blob.size,
-                    severity="warning",
-                )
-            )
+            checks.append(_check("trailing", True, f"{blob.size - logical_end} bytes follow the RIFF size", logical_end, blob.size, severity="warning"))
     status = finish_status(checks, incomplete=budget.incomplete)
     return _done(
         Validation(
@@ -827,25 +618,11 @@ def validate_mp3(blob: Blob, origin: int, level: str, budget: Budget) -> Validat
         checks.append(_check("truncated", False, "No complete MPEG frame", origin, blob.size))
     elif logical < blob.size:
         trailer = blob.read_at(logical, 3)
-        detail = (
-            "ID3v1 or other trailing bytes"
-            if trailer == b"TAG"
-            else f"{blob.size - logical} bytes follow the last frame"
-        )
+        detail = "ID3v1 or other trailing bytes" if trailer == b"TAG" else f"{blob.size - logical} bytes follow the last frame"
         checks.append(_check("trailing", True, detail, logical, blob.size, severity="warning"))
     status = finish_status(checks, incomplete=budget.incomplete)
     return _done(
-        Validation(
-            "mp3",
-            level,
-            status,
-            checks,
-            regions,
-            logical if frames else None,
-            "estimated" if frames else "unknown",
-            False,
-            [c.detail for c in checks if c.severity == "warning"],
-        ),
+        Validation("mp3", level, status, checks, regions, logical if frames else None, "estimated" if frames else "unknown", False, [c.detail for c in checks if c.severity == "warning"]),
         budget,
         strict=False,
     )
@@ -917,35 +694,17 @@ def validate_elf(blob: Blob, origin: int, level: str, budget: Budget) -> Validat
     _table_bounds(blob, origin, shoff, shentsize, shnum, "section", checks, regions)
     status = finish_status(checks, incomplete=budget.incomplete)
     end = blob.size if status != "failed" else None
-    return _done(
-        Validation(
-            "elf",
-            level,
-            status,
-            checks,
-            regions,
-            end,
-            "exact" if end else "unknown",
-            False,
-            [c.detail for c in checks if c.severity == "warning"],
-        ),
-        budget,
-        strict=False,
-    )
+    return _done(Validation("elf", level, status, checks, regions, end, "exact" if end else "unknown", False, [c.detail for c in checks if c.severity == "warning"]), budget, strict=False)
 
 
-def _table_bounds(
-    blob: Blob, origin: int, offset: int, entry: int, count: int, name: str, checks: list[Check], regions: list[Region]
-) -> None:
+def _table_bounds(blob: Blob, origin: int, offset: int, entry: int, count: int, name: str, checks: list[Check], regions: list[Region]) -> None:
     if count == 0 or offset == 0:
         checks.append(_check(f"{name}-table", True, f"No {name} headers", origin, origin, severity="warning"))
         return
     start = origin + offset
     size = entry * count
     inside = entry > 0 and start >= 0 and start + size <= blob.size
-    checks.append(
-        _check(f"{name}-table", inside, f"{count} {name} headers", start, start + size if inside else blob.size)
-    )
+    checks.append(_check(f"{name}-table", inside, f"{count} {name} headers", start, start + size if inside else blob.size))
     if inside:
         regions.append(_region(start, start + size, "table", name, f"ELF {name} header table", "elf", "passed"))
 
@@ -975,11 +734,7 @@ def validate_pe(blob: Blob, origin: int, level: str, budget: Budget) -> Validati
         checks.append(_check("truncated", False, "Optional header is truncated", pe_at, blob.size))
         return _failed("pe", level, checks, regions)
     magic = _u16(optional, 0)
-    checks.append(
-        _check(
-            "optional", magic in {0x10B, 0x20B}, f"Optional magic {magic:#06x}", pe_at + 24, pe_at + 24 + optional_size
-        )
-    )
+    checks.append(_check("optional", magic in {0x10B, 0x20B}, f"Optional magic {magic:#06x}", pe_at + 24, pe_at + 24 + optional_size))
     section_at = pe_at + 24 + optional_size
     raw_end = section_at
     for index in range(sections):
@@ -992,57 +747,18 @@ def validate_pe(blob: Blob, origin: int, level: str, budget: Budget) -> Validati
         raw_size = _u32(entry, 16)
         raw_ptr = _u32(entry, 20)
         if raw_size and (raw_ptr > blob.size or raw_ptr + raw_size > blob.size):
-            checks.append(
-                _check(
-                    "section-bounds",
-                    False,
-                    f"Section {index} raw data is outside the file",
-                    origin + raw_ptr,
-                    blob.size,
-                )
-            )
+            checks.append(_check("section-bounds", False, f"Section {index} raw data is outside the file", origin + raw_ptr, blob.size))
         else:
             raw_end = max(raw_end, origin + raw_ptr + raw_size)
             regions.append(
-                _region(
-                    origin + raw_ptr,
-                    origin + raw_ptr + raw_size,
-                    "section",
-                    entry[:8].split(b"\x00", 1)[0].decode("latin1", "replace") or f"section-{index}",
-                    "PE section",
-                    "pe",
-                    "passed",
-                )
+                _region(origin + raw_ptr, origin + raw_ptr + raw_size, "section", entry[:8].split(b"\x00", 1)[0].decode("latin1", "replace") or f"section-{index}", "PE section", "pe", "passed")
             )
     checks.append(_check("sections", True, f"{sections} sections", section_at, section_at + sections * 40))
     if raw_end < blob.size:
-        checks.append(
-            _check(
-                "overlay",
-                True,
-                f"{blob.size - raw_end} overlay bytes. Overlay data is a normal PE feature",
-                raw_end,
-                blob.size,
-                severity="warning",
-            )
-        )
+        checks.append(_check("overlay", True, f"{blob.size - raw_end} overlay bytes. Overlay data is a normal PE feature", raw_end, blob.size, severity="warning"))
         regions.append(_region(raw_end, blob.size, "overlay", "overlay", "PE overlay", "pe", "passed"))
     status = finish_status(checks, incomplete=budget.incomplete)
-    return _done(
-        Validation(
-            "pe",
-            level,
-            status,
-            checks,
-            regions,
-            blob.size,
-            "exact",
-            False,
-            [c.detail for c in checks if c.severity == "warning"],
-        ),
-        budget,
-        strict=False,
-    )
+    return _done(Validation("pe", level, status, checks, regions, blob.size, "exact", False, [c.detail for c in checks if c.severity == "warning"]), budget, strict=False)
 
 
 def validate_sqlite(blob: Blob, origin: int, level: str, budget: Budget) -> Validation:
@@ -1060,38 +776,18 @@ def validate_sqlite(blob: Blob, origin: int, level: str, budget: Budget) -> Vali
     if page_size == 1:
         page_size = 65536
     page_count = _u32(header, 28, ">")
-    usable = page_size in {512, 1024, 2048, 4096, 8192, 16384, 32768, 65536} or (
-        page_size >= 512 and page_size <= 65536 and page_size & (page_size - 1) == 0
-    )
+    usable = page_size in {512, 1024, 2048, 4096, 8192, 16384, 32768, 65536} or (page_size >= 512 and page_size <= 65536 and page_size & (page_size - 1) == 0)
     checks.append(_check("page-size", usable, f"Page size {page_size}", origin + 16, origin + 18))
     expected = page_size * page_count
     available = blob.size - origin
     if expected and available < expected:
         checks.append(_check("truncated", False, "Database is smaller than the declared page count", origin, blob.size))
     elif expected and available > expected:
-        checks.append(
-            _check(
-                "trailing",
-                True,
-                f"{available - expected} bytes follow the declared database",
-                origin + expected,
-                blob.size,
-                severity="warning",
-            )
-        )
+        checks.append(_check("trailing", True, f"{available - expected} bytes follow the declared database", origin + expected, blob.size, severity="warning"))
     else:
         checks.append(_check("page-count", True, f"{page_count} pages", origin, origin + expected))
     aligned = page_size > 0 and available % page_size == 0
-    checks.append(
-        _check(
-            "alignment",
-            aligned or available > expected,
-            "File length is a multiple of the page size",
-            origin,
-            blob.size,
-            severity="warning" if not aligned else "error",
-        )
-    )
+    checks.append(_check("alignment", aligned or available > expected, "File length is a multiple of the page size", origin, blob.size, severity="warning" if not aligned else "error"))
     if not aligned:
         checks[-1].passed = True
     if level == "deep":
@@ -1099,17 +795,7 @@ def validate_sqlite(blob: Blob, origin: int, level: str, budget: Budget) -> Vali
     logical = origin + expected if expected and origin + expected <= blob.size else None
     status = finish_status(checks, incomplete=budget.incomplete)
     return _done(
-        Validation(
-            "sqlite",
-            level,
-            status,
-            checks,
-            regions,
-            logical,
-            "exact" if logical else "estimated",
-            logical is not None,
-            [c.detail for c in checks if c.severity == "warning"],
-        ),
+        Validation("sqlite", level, status, checks, regions, logical, "exact" if logical else "estimated", logical is not None, [c.detail for c in checks if c.severity == "warning"]),
         budget,
         strict=False,
     )
@@ -1120,9 +806,7 @@ def _sqlite_integrity(blob: Blob, checks: list[Check], budget: Budget) -> None:
     temporary: Path | None = None
     if path is None:
         if blob._data is None or len(blob._data) > 32 * 1024 * 1024:
-            checks.append(
-                _check("integrity", True, "Deep integrity check skipped for this input", 0, 0, severity="warning")
-            )
+            checks.append(_check("integrity", True, "Deep integrity check skipped for this input", 0, 0, severity="warning"))
             return
         temporary = temporary_copy(blob._data)
         path = temporary
@@ -1133,9 +817,7 @@ def _sqlite_integrity(blob: Blob, checks: list[Check], budget: Budget) -> None:
             connection.execute("PRAGMA query_only = ON")
             row = connection.execute("PRAGMA integrity_check(1)").fetchone()
             ok = bool(row) and row[0] == "ok"
-            checks.append(
-                _check("integrity", ok, "SQLite integrity_check", 0, blob.size, severity="error" if not ok else "error")
-            )
+            checks.append(_check("integrity", ok, "SQLite integrity_check", 0, blob.size, severity="error" if not ok else "error"))
         finally:
             connection.close()
     except sqlite3.Error as exc:
@@ -1190,16 +872,7 @@ def validate_gzip(blob: Blob, origin: int, level: str, budget: Budget) -> Valida
             break
     checks.append(_check("members", members > 0, f"{members} GZIP members", origin, logical or blob.size))
     if logical is not None and logical < blob.size:
-        checks.append(
-            _check(
-                "trailing",
-                True,
-                f"{blob.size - logical} bytes follow the last member",
-                logical,
-                blob.size,
-                severity="warning",
-            )
-        )
+        checks.append(_check("trailing", True, f"{blob.size - logical} bytes follow the last member", logical, blob.size, severity="warning"))
     status = finish_status(checks, incomplete=budget.incomplete)
     return _done(
         Validation(
@@ -1229,9 +902,7 @@ def _cstring(blob: Blob, offset: int) -> int | None:
     return None
 
 
-def _gzip_member(
-    blob: Blob, offset: int, checks: list[Check], budget: Budget, index: int
-) -> tuple[int | None, bool, bool]:
+def _gzip_member(blob: Blob, offset: int, checks: list[Check], budget: Budget, index: int) -> tuple[int | None, bool, bool]:
     del index
     stream = zlib.decompressobj(-15)
     cursor = offset
@@ -1262,9 +933,7 @@ def _gzip_member(
                 return cursor + 8, actual == crc, (len(produced) & 0xFFFFFFFF) == isize
             cursor += len(chunk)
     except (zlib.error, LimitError):
-        checks.append(
-            _check("inflate", False, "GZIP inflate exceeded its limits or the stream is invalid", offset, blob.size)
-        )
+        checks.append(_check("inflate", False, "GZIP inflate exceeded its limits or the stream is invalid", offset, blob.size))
         return None, False, False
     return None, False, False
 
@@ -1289,9 +958,7 @@ VALIDATORS: dict[str, Validator] = {
 }
 
 
-def validate_format(
-    format_id: str, blob: Blob, origin: int, level: str, budget: Budget, *, strict: bool
-) -> Validation | None:
+def validate_format(format_id: str, blob: Blob, origin: int, level: str, budget: Budget, *, strict: bool) -> Validation | None:
     """Run one registered validator."""
     validator = VALIDATORS.get(format_id)
     if validator is None:

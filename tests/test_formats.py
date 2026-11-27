@@ -3,20 +3,7 @@
 from pathlib import Path
 
 import pytest
-from tests.samples import (
-    bmp_bytes,
-    elf_bytes,
-    gif_bytes,
-    gzip_bytes,
-    jpeg_bytes,
-    mp3_bytes,
-    pdf_bytes,
-    pe_bytes,
-    png_bytes,
-    sqlite_bytes,
-    wav_bytes,
-    zip_bytes,
-)
+from tests.samples import bmp_bytes, elf_bytes, gif_bytes, gzip_bytes, jpeg_bytes, mp3_bytes, pdf_bytes, pe_bytes, png_bytes, sqlite_bytes, wav_bytes, zip_bytes
 
 from lupaxa.magic_bytes.analyse import extension_note, identify, make_budget, shannon, trailing_region
 from lupaxa.magic_bytes.compare import byte_ranges

@@ -10,9 +10,7 @@ def parse_pattern(text: str) -> tuple[bytes, bytes]:
     """Parse a hex pattern with ?? wildcards, or a UTF-8 string."""
     compact = text.strip()
     pieces = compact.split()
-    hex_like = all(
-        len(part) == 2 and (part == "??" or all(char in "0123456789abcdefABCDEF" for char in part)) for part in pieces
-    )
+    hex_like = all(len(part) == 2 and (part == "??" or all(char in "0123456789abcdefABCDEF" for char in part)) for part in pieces)
     if " " in compact and hex_like:
         return _from_parts(pieces)
     continuous = compact.replace(" ", "")
@@ -61,10 +59,7 @@ def search(blob: Blob, pattern: bytes, mask: bytes, *, start: int = 0, limit: in
 
 
 def _equal(window: bytes, pattern: bytes, mask: bytes) -> bool:
-    return all(
-        (got & mask_byte) == (expected & mask_byte)
-        for got, expected, mask_byte in zip(window, pattern, mask, strict=True)
-    )
+    return all((got & mask_byte) == (expected & mask_byte) for got, expected, mask_byte in zip(window, pattern, mask, strict=True))
 
 
 def hexdump(blob: Blob, offset: int, length: int, width: int) -> str:

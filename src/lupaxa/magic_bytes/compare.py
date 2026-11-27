@@ -52,18 +52,11 @@ def _refine(left: Blob, right: Blob, offset: int, size: int) -> tuple[int, int, 
     end = offset + size
     start = offset
     matched = 0
-    while (
-        start < end and start < left.size and start < right.size and left.read_at(start, 1) == right.read_at(start, 1)
-    ):
+    while start < end and start < left.size and start < right.size and left.read_at(start, 1) == right.read_at(start, 1):
         start += 1
         matched += 1
     stop = end
-    while (
-        stop > start
-        and stop - 1 < left.size
-        and stop - 1 < right.size
-        and left.read_at(stop - 1, 1) == right.read_at(stop - 1, 1)
-    ):
+    while stop > start and stop - 1 < left.size and stop - 1 < right.size and left.read_at(stop - 1, 1) == right.read_at(stop - 1, 1):
         stop -= 1
         matched += 1
     return start, max(start, min(end, max(left.size, right.size) if stop == start else stop)), matched
@@ -80,15 +73,9 @@ def structural(left: Blob, right: Blob, settings: Settings, level: str) -> dict[
     return {
         "left_format": None if left_primary is None else left_primary.format_id,
         "right_format": None if right_primary is None else right_primary.format_id,
-        "same_format": left_primary is not None
-        and right_primary is not None
-        and left_primary.format_id == right_primary.format_id,
-        "left_validation": None
-        if left_primary is None or left_primary.validation is None
-        else left_primary.validation.status,
-        "right_validation": None
-        if right_primary is None or right_primary.validation is None
-        else right_primary.validation.status,
+        "same_format": left_primary is not None and right_primary is not None and left_primary.format_id == right_primary.format_id,
+        "left_validation": None if left_primary is None or left_primary.validation is None else left_primary.validation.status,
+        "right_validation": None if right_primary is None or right_primary.validation is None else right_primary.validation.status,
         "left_regions": _names(left_primary),
         "right_regions": _names(right_primary),
         "left_trailing": _trailing(left, left_primary),

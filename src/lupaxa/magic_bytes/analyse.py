@@ -26,17 +26,7 @@ def make_budget(settings: Settings, timeout: float | None = None) -> Budget:
     )
 
 
-def identify(
-    blob: Blob,
-    settings: Settings,
-    budget: Budget,
-    *,
-    level: str,
-    deep: bool = False,
-    signatures_only: bool = False,
-    base_offset: int | None = None,
-    strict: bool = False,
-) -> list[Candidate]:
+def identify(blob: Blob, settings: Settings, budget: Budget, *, level: str, deep: bool = False, signatures_only: bool = False, base_offset: int | None = None, strict: bool = False) -> list[Candidate]:
     """Return every relevant format candidate, strongest first."""
     found: list[Candidate] = []
     seen: set[tuple[str, int]] = set()
@@ -62,14 +52,7 @@ def identify(
     return found
 
 
-def _bases(
-    blob: Blob,
-    signature: Signature,
-    settings: Settings,
-    budget: Budget,
-    deep: bool,
-    forced: int | None,
-) -> list[int]:
+def _bases(blob: Blob, signature: Signature, settings: Settings, budget: Budget, deep: bool, forced: int | None) -> list[int]:
     if forced is not None:
         return [forced]
     if not signature.needle:
@@ -80,11 +63,7 @@ def _bases(
             return [0]
     if not deep and not signature.scan:
         return [0] if matches(blob, signature, 0) else []
-    end = (
-        blob.size
-        if deep
-        else min(blob.size, max(settings.header_window, signature.needle_bias + len(signature.needle) + 64))
-    )
+    end = blob.size if deep else min(blob.size, max(settings.header_window, signature.needle_bias + len(signature.needle) + 64))
     if deep:
         end = min(end, settings.max_scan_bytes)
     limit = 16 if not signature.scan else min(64, budget.max_candidates)
@@ -110,16 +89,7 @@ def _priority(candidate: Candidate, settings: Settings) -> int:
     return 0
 
 
-def _candidate(
-    blob: Blob,
-    signature: Signature,
-    base: int,
-    settings: Settings,
-    budget: Budget,
-    level: str,
-    signatures_only: bool,
-    strict: bool,
-) -> Candidate:
+def _candidate(blob: Blob, signature: Signature, base: int, settings: Settings, budget: Budget, level: str, signatures_only: bool, strict: bool) -> Candidate:
     validation: Validation | None = None
     if not signatures_only and signature.id in VALIDATORS:
         try:
@@ -182,9 +152,7 @@ def trailing_region(blob: Blob, candidate: Candidate | None) -> Region | None:
     if end >= blob.size:
         return None
     kind = "overlay" if candidate.format_id == "pe" else "trailing"
-    description = (
-        "PE overlay is a normal place for appended data." if kind == "overlay" else "Bytes outside the logical file."
-    )
+    description = "PE overlay is a normal place for appended data." if kind == "overlay" else "Bytes outside the logical file."
     return Region(end, blob.size, kind, kind, description, candidate.format_id, "passed", [])
 
 

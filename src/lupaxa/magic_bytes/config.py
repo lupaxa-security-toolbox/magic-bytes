@@ -74,16 +74,7 @@ def _apply_mapping(settings: Settings, raw: dict[str, object]) -> None:
         if level not in {"basic", "standard", "deep"}:
             raise ArgumentError("validation_level must be basic, standard, or deep.")
         settings.validation_level = level
-    for key in (
-        "max_file_size",
-        "max_scan_bytes",
-        "max_depth",
-        "max_candidates",
-        "max_extract_size",
-        "max_decompressed_bytes",
-        "workers",
-        "entropy_block_size",
-    ):
+    for key in ("max_file_size", "max_scan_bytes", "max_depth", "max_candidates", "max_extract_size", "max_decompressed_bytes", "workers", "entropy_block_size"):
         if key in raw:
             setattr(settings, key, _as_int(raw[key], key))
     if "timeout_seconds" in raw:

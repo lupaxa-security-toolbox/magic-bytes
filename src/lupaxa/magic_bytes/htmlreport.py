@@ -49,13 +49,8 @@ def region_table(regions: list[Region]) -> str:
     for index, region in enumerate(regions):
         width = max(0.4, (region.length / span) * 100)
         colour = colours[index % len(colours)]
-        parts.append(
-            f'<div class="seg" style="width:{width:.4f}%;background:{colour}" title="{escape(region.name)}"></div>'
-        )
-    header = (
-        "</div><table><thead><tr><th>Start</th><th>End</th><th>Length</th>"
-        "<th>Type</th><th>Name</th><th>Status</th><th>Description</th></tr></thead><tbody>"
-    )
+        parts.append(f'<div class="seg" style="width:{width:.4f}%;background:{colour}" title="{escape(region.name)}"></div>')
+    header = "</div><table><thead><tr><th>Start</th><th>End</th><th>Length</th><th>Type</th><th>Name</th><th>Status</th><th>Description</th></tr></thead><tbody>"
     parts.append(header)
     for region in regions:
         parts.append(

@@ -253,10 +253,7 @@ def _group_matches(blob: Blob, group: MatchGroup, base: int) -> bool:
 
 
 def _masked_equal(window: bytes, match: Match) -> bool:
-    for got, expected, mask in zip(window, match.pattern, match.mask, strict=True):
-        if (got & mask) != (expected & mask):
-            return False
-    return True
+    return all(got & mask == expected & mask for got, expected, mask in zip(window, match.pattern, match.mask, strict=True))
 
 
 def evidence_lines(blob: Blob, signature: Signature, base: int) -> list[str]:

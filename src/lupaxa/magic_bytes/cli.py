@@ -14,28 +14,10 @@ from rich.console import Console
 from rich.table import Table
 
 from lupaxa.magic_bytes import __version__
-from lupaxa.magic_bytes.analyse import (
-    block_entropy,
-    carving_objects,
-    extension_note,
-    identify,
-    make_budget,
-    require_extract_length,
-    select_candidate,
-    shannon,
-    trailing_region,
-)
+from lupaxa.magic_bytes.analyse import block_entropy, carving_objects, extension_note, identify, make_budget, require_extract_length, select_candidate, shannon, trailing_region
 from lupaxa.magic_bytes.compare import byte_ranges, structural
 from lupaxa.magic_bytes.config import Settings, load_settings
-from lupaxa.magic_bytes.errors import (
-    ArgumentError,
-    ExtractionError,
-    FilesystemError,
-    MagicError,
-    NotFoundError,
-    RuleError,
-    UnsupportedError,
-)
+from lupaxa.magic_bytes.errors import ArgumentError, ExtractionError, FilesystemError, MagicError, NotFoundError, RuleError, UnsupportedError
 from lupaxa.magic_bytes.formats import VALIDATORS
 from lupaxa.magic_bytes.hexview import hexdump, parse_pattern, require_hits, search
 from lupaxa.magic_bytes.htmlreport import entropy_chart, escape, page, region_table
@@ -95,14 +77,7 @@ def _settings(ctx: typer.Context) -> Settings:
     return settings
 
 
-def _emit(
-    ctx: typer.Context,
-    command: str,
-    payload: Mapping[str, object],
-    *,
-    code: int = 0,
-    warnings: list[str] | None = None,
-) -> None:
+def _emit(ctx: typer.Context, command: str, payload: Mapping[str, object], *, code: int = 0, warnings: list[str] | None = None) -> None:
     state = _state(ctx)
     document = {
         "schema_version": 1,
@@ -237,14 +212,7 @@ def identify_cmd(
     _identify(ctx, paths, show_all, deep, offset, signatures_only or not do_validate)
 
 
-def _identify(
-    ctx: typer.Context,
-    paths: list[Path] | None,
-    show_all: bool,
-    deep: bool,
-    offset: str | None,
-    signatures_only: bool,
-) -> None:
+def _identify(ctx: typer.Context, paths: list[Path] | None, show_all: bool, deep: bool, offset: str | None, signatures_only: bool) -> None:
     settings = _settings(ctx)
     chosen = paths or []
     use_stdin = not chosen
@@ -258,15 +226,7 @@ def _identify(
         try:
             blob = _open(None if use_stdin else path, settings, stdin=use_stdin)
             budget = make_budget(settings)
-            candidates = identify(
-                blob,
-                settings,
-                budget,
-                level=settings.validation_level,
-                deep=deep,
-                signatures_only=signatures_only,
-                base_offset=base,
-            )
+            candidates = identify(blob, settings, budget, level=settings.validation_level, deep=deep, signatures_only=signatures_only, base_offset=base)
             primary = next((item for item in candidates if item.primary), None)
             shown = candidates if show_all else candidates[:1]
             label = "stdin" if use_stdin else str(path)
@@ -363,11 +323,7 @@ def inspect(
         candidates = identify(blob, settings, budget, level=settings.validation_level, deep=want_deep)
         primary = next((item for item in candidates if item.primary), None)
         trail = trailing_region(blob, primary)
-        regions = (
-            []
-            if primary is None or primary.validation is None
-            else [item.to_dict() for item in primary.validation.regions]
-        )
+        regions = [] if primary is None or primary.validation is None else [item.to_dict() for item in primary.validation.regions]
         if trail is not None and (trailing or structure or deep):
             regions.append(trail.to_dict())
         trail_entropy = None if trail is None or not (entropy or trailing) else shannon(blob, trail.start, trail.length)
@@ -469,15 +425,8 @@ def carve(
         candidates = identify(blob, settings, budget, level="deep", deep=True)
         objects = carving_objects(candidates, blob)
         if list_only or (object_id is None and not extract_all and offset is None):
-            lines = [
-                f"{item['id']}: {item['format']} at {item['offset']} length {item['length']} ({item['boundary']})"
-                for item in objects
-            ]
-            _emit(
-                ctx,
-                "carve",
-                {"text": "\n".join(lines) or "No carved objects.", "objects": objects, "incomplete": budget.incomplete},
-            )
+            lines = [f"{item['id']}: {item['format']} at {item['offset']} length {item['length']} ({item['boundary']})" for item in objects]
+            _emit(ctx, "carve", {"text": "\n".join(lines) or "No carved objects.", "objects": objects, "incomplete": budget.incomplete})
             return
         chosen = _select_objects(objects, object_id, extract_all, validated_only, offset, length, blob.size)
         records = []
@@ -501,13 +450,7 @@ def carve(
 
 
 def _select_objects(
-    objects: list[dict[str, object]],
-    object_id: int | None,
-    extract_all: bool,
-    validated_only: bool,
-    offset: str | None,
-    length: str | None,
-    file_size: int,
+    objects: list[dict[str, object]], object_id: int | None, extract_all: bool, validated_only: bool, offset: str | None, length: str | None, file_size: int
 ) -> list[dict[str, object]]:
     if offset is not None:
         start = _quantity(offset) or 0
@@ -572,11 +515,7 @@ def compare(
         text = _compare_text(payload)
         payload["text"] = text
         if output is not None:
-            body = (
-                page("Comparison", f"<pre>{text}</pre>")
-                if report_format == "html"
-                else (json.dumps(payload, sort_keys=True) if report_format == "json" else text).encode()
-            )
+            body = page("Comparison", f"<pre>{text}</pre>") if report_format == "html" else (json.dumps(payload, sort_keys=True) if report_format == "json" else text).encode()
             if report_format == "html":
                 atomic_write(output, body.encode() if isinstance(body, str) else body, force=_state(ctx).force)
             else:
@@ -744,15 +683,9 @@ def map_cmd(
             else:
                 atomic_write(output, body.encode(), force=_state(ctx).force)
         elif output is not None:
-            data = (
-                json.dumps({"regions": [item.to_dict() for item in regions]}, sort_keys=True).encode()
-                if report_format == "json"
-                else text.encode()
-            )
+            data = json.dumps({"regions": [item.to_dict() for item in regions]}, sort_keys=True).encode() if report_format == "json" else text.encode()
             atomic_write(output, data, force=_state(ctx).force)
-        _emit(
-            ctx, "map", {"text": text, "regions": [item.to_dict() for item in regions], "incomplete": budget.incomplete}
-        )
+        _emit(ctx, "map", {"text": text, "regions": [item.to_dict() for item in regions], "incomplete": budget.incomplete})
     except MagicError as exc:
         _fail(ctx, "map", exc)
     finally:
@@ -765,16 +698,7 @@ def candidate_region(candidate: Candidate) -> Region:
     end = candidate.offset
     if candidate.validation and candidate.validation.logical_end:
         end = candidate.validation.logical_end
-    return Region(
-        candidate.offset,
-        end,
-        "embedded",
-        candidate.format_id,
-        candidate.name,
-        None,
-        candidate.confidence,
-        candidate.evidence,
-    )
+    return Region(candidate.offset, end, "embedded", candidate.format_id, candidate.name, None, candidate.confidence, candidate.evidence)
 
 
 @signatures_app.command("list")
@@ -838,17 +762,11 @@ def signatures_validate(ctx: typer.Context, path: Path = typer.Argument(...)) ->
     except (RuleError, FilesystemError) as exc:
         _fail(ctx, "signatures-validate", exc)
         return
-    _emit(
-        ctx,
-        "signatures-validate",
-        {"text": f"Valid: {', '.join(item.id for item in rules)}", "ids": [item.id for item in rules]},
-    )
+    _emit(ctx, "signatures-validate", {"text": f"Valid: {', '.join(item.id for item in rules)}", "ids": [item.id for item in rules]})
 
 
 @signatures_app.command("test")
-def signatures_test(
-    ctx: typer.Context, rule_path: Path = typer.Argument(...), sample: Path = typer.Argument(...)
-) -> None:
+def signatures_test(ctx: typer.Context, rule_path: Path = typer.Argument(...), sample: Path = typer.Argument(...)) -> None:
     """Test a signature file against one sample."""
     settings = _settings(ctx)
     blob = None
